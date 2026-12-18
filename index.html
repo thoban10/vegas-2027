@@ -118,6 +118,7 @@ button{font:inherit;cursor:pointer}
 .q h3{font-size:20px;margin-bottom:10px}
 .q h3 small{font-size:15px;color:var(--mute);font-weight:500}
 .field{display:grid;gap:4px;font-size:13px;color:var(--mute);margin-top:10px}
+.sug{display:flex;gap:8px;margin-top:4px}.sug input{flex:1;font:16px Inter,sans-serif;min-height:46px;padding:0 12px;border:1px solid #d6cfcf;border-radius:0;color:var(--ink);background:#fff;-webkit-appearance:none;appearance:none}
 .field input{font:16px Inter,sans-serif;min-height:46px;padding:0 12px;border:1px solid #d6cfcf;border-radius:0;color:var(--ink);background:#fff}
 .rg{margin-top:26px}.rg h3{font-size:18px;margin-bottom:10px}.rl{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 12px;align-items:center;margin-bottom:10px;font-size:14px;color:#d8d0d0}.rl .t{grid-column:1/-1;height:6px;background:var(--dk-line)}.rl .t i{display:block;height:6px;background:var(--red-lt)}.rl b{font-family:Oswald,sans-serif;font-weight:500;color:#fff;text-align:right;font-size:15px}
 .reply{margin-top:26px;background:var(--ink);color:#fff;padding:18px;display:grid;gap:14px}
@@ -241,7 +242,11 @@ footer{padding:28px 0 36px}
   </div>
  </div>
  <div class="wrap" style="padding-bottom:40px">
-  <div class="q"><h3>1 · Weekends that work <small>pick all</small></h3><div class="seg" id="v1"></div></div>
+  <div class="q"><h3>1 · Weekends that work <small>pick all</small></h3><div class="seg" id="v1"></div>
+   <label class="field" for="vSug" style="margin-top:16px;display:block">Suggest another weekend <span>(optional): pick the first night</span></label>
+   <div class="sug"><input type="date" id="vSug" min="2027-05-01" max="2027-09-30"><button type="button" class="opt" id="vSugClear">Clear</button></div>
+   <p class="small" id="vSugOut" style="margin-top:6px"></p>
+  </div>
   <div class="q"><h3>2 · Tier</h3><div class="seg" id="v2"></div></div>
   <div class="q"><h3>3 · Lodging</h3><div class="seg" id="v3"></div></div>
   <div class="q"><h3>4 · Must-dos <small>up to 3</small></h3><div class="chips" id="v4"></div></div>
@@ -355,12 +360,28 @@ drawCalc();
 /* vote */
 const VOTE_URL = 'https://script.google.com/macros/s/AKfycby3d78ofUseZ9H9cV49SgNp49aQiHJ7ZUYTgv7sk53kIk6sbVMIYopBklTIS-PC8zqNUA/exec';
 const O = {dates:['Memorial Day','Juneteenth','Open weekend'],tier:['Budget','Mid'],lodging:['Hotel rooms','Suite + rooms'],must:['Dayclub','Nightclub','Steak dinner','Sphere show','Aces game','Topgolf','Exotic cars','Absinthe'],budget:['Under $1,000','$1,000–1,300','$1,300–1,600','$1,600+']};
-const V = {dates:[],tier:'',lodging:'',must:[],budget:''};
+const V = {dates:[],tier:'',lodging:'',must:[],budget:'',suggest:''};
 let store; try { store = window.localStorage; } catch(e) {}
 try { const saved = JSON.parse(store?.getItem('vegas27-ballot')||'{}'); for (const k in V) if (k in saved) V[k] = saved[k]; } catch(e) {}
 let voter = '';
 try { voter = store?.getItem('vegas27-voter') || ''; } catch(e) {}
 if (!voter) { voter = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)); try { store?.setItem('vegas27-voter', voter); } catch(e) {} }
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const okDate = d => /^2027-0[5-9]-\d{2}$/.test(d||'');
+function span(iso){
+ const [y,m,d] = iso.split('-').map(Number);
+ const a = new Date(y,m-1,d), b = new Date(y,m-1,d+3);
+ const f = x => `${DOW[x.getDay()]} ${MON[x.getMonth()]} ${x.getDate()}`;
+ return `${f(a)} – ${f(b)}`;
+}
+function drawSug(){
+ $('vSug').value = V.suggest || '';
+ $('vSugOut').textContent = V.suggest ? `${span(V.suggest)} · 3 nights` : 'May to September 2027.';
+}
+$('vSug').addEventListener('change', () => { const d = $('vSug').value; V.suggest = okDate(d) ? d : ''; if (d && !V.suggest) $('vSugOut').textContent = 'Pick a date between May and September 2027.'; else drawSug(); try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {} });
+$('vSugClear').addEventListener('click', () => { V.suggest = ''; drawSug(); try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {} });
+if (!okDate(V.suggest)) V.suggest = '';
+drawSug();
 const flip = (arr, x, max) => arr.includes(x) ? arr.filter(y=>y!==x) : (arr.length < max ? [...arr, x] : arr);
 function drawVote(){
  toggles($('v1'), O.dates, i=>V.dates.includes(O.dates[i]), i=>{V.dates=flip(V.dates,O.dates[i],3);drawVote();});
@@ -381,7 +402,9 @@ function drawResults(t){
   if (sort) rows = rows.sort((a,b)=>b[1]-a[1]);
   return `<div class="rg"><h3>${title}</h3>${rows.map(([o,c]) => `<div class="rl"><span>${o}</span><b>${c} of ${n}</b><div class="t"><i style="width:${Math.round(c/n*100)}%"></i></div></div>`).join('')}</div>`;
  };
- $('resBody').innerHTML = group('Weekends that work','dates') + group('Tier','tier') + group('Lodging','lodging') + group('Top must-dos','must',true) + group('Max all-in','budget');
+ const sug = Object.entries(t.suggest||{}).filter(([d])=>okDate(d)).map(([d,c])=>[d,Number(c)||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+ const sugHtml = sug.length ? `<div class="rg"><h3>Suggested weekends</h3>${sug.map(([d,c]) => `<div class="rl"><span>${span(d)}</span><b>${c} of ${n}</b><div class="t"><i style="width:${Math.round(c/n*100)}%"></i></div></div>`).join('')}</div>` : '';
+ $('resBody').innerHTML = group('Weekends that work','dates') + sugHtml + group('Tier','tier') + group('Lodging','lodging') + group('Top must-dos','must',true) + group('Max all-in','budget');
 }
 async function loadResults(){
  if (!VOTE_URL) { $('resSub').innerHTML = '<span>Group results go live once voting is connected.</span>'; return; }
@@ -391,7 +414,7 @@ async function loadResults(){
 loadResults();
 
 $('sendBtn').addEventListener('click', async () => {
- if (!V.dates.length && !V.tier && !V.lodging && !V.must.length && !V.budget) { $('sendNote').textContent = 'Pick at least one answer first.'; return; }
+ if (!V.dates.length && !V.tier && !V.lodging && !V.must.length && !V.budget && !V.suggest) { $('sendNote').textContent = 'Pick at least one answer first.'; return; }
  if (!VOTE_URL) { $('sendNote').textContent = 'Voting isn’t connected yet.'; return; }
  $('sendLabel').textContent = 'Sending…'; $('sendBtn').disabled = true;
  try {
