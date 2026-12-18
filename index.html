@@ -118,6 +118,7 @@ button{font:inherit;cursor:pointer}
 .q h3 small{font-size:15px;color:var(--mute);font-weight:500}
 .field{display:grid;gap:4px;font-size:13px;color:var(--mute);margin-top:10px}
 .field input{font:16px Inter,sans-serif;min-height:46px;padding:0 12px;border:1px solid #d6cfcf;border-radius:0;color:var(--ink);background:#fff}
+.rg{margin-top:26px}.rg h3{font-size:18px;margin-bottom:10px}.rl{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 12px;align-items:center;margin-bottom:10px;font-size:14px;color:#d8d0d0}.rl .t{grid-column:1/-1;height:6px;background:var(--dk-line)}.rl .t i{display:block;height:6px;background:var(--red-lt)}.rl b{font-family:Oswald,sans-serif;font-weight:500;color:#fff;text-align:right;font-size:15px}
 .reply{margin-top:26px;background:var(--ink);color:#fff;padding:18px;display:grid;gap:14px}
 .reply pre{margin:0;font:15px/1.55 Inter,sans-serif;white-space:pre-wrap}
 .copy{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 0 0 16px;background:#fff;color:var(--ink);border:0;font-family:Oswald,sans-serif;text-transform:uppercase;font-size:15px;font-weight:600}
@@ -235,22 +236,23 @@ footer{padding:28px 0 36px}
   <div class="wrap">
    <div class="ghost" aria-hidden="true">Vote</div>
    <h2>Cast your vote</h2>
-   <p style="margin-top:12px;font-size:15px">Pick your answers, tap Copy, paste it in the group chat.</p>
+   <p style="margin-top:12px;font-size:15px">Anonymous: no names are saved. Vote again anytime and it replaces your last vote.</p>
   </div>
  </div>
  <div class="wrap" style="padding-bottom:40px">
-  <div class="q"><h3>1 · Weekend</h3><div class="seg" id="v1"></div></div>
+  <div class="q"><h3>1 · Weekends that work <small>pick all</small></h3><div class="seg" id="v1"></div></div>
   <div class="q"><h3>2 · Tier</h3><div class="seg" id="v2"></div></div>
   <div class="q"><h3>3 · Lodging</h3><div class="seg" id="v3"></div></div>
   <div class="q"><h3>4 · Must-dos <small>up to 3</small></h3><div class="chips" id="v4"></div></div>
-  <div class="q"><h3>5 · About you</h3>
-   <label class="field">Name<input id="vName" autocomplete="given-name"></label>
-   <label class="field">Max all-in, flight included<input id="vMax" inputmode="numeric" placeholder="$1,300"></label>
-  </div>
-  <div class="reply">
-   <div class="lbl" style="margin:0">Your reply</div>
-   <pre id="replyText"></pre>
-   <button class="copy" type="button" id="copyBtn"><span id="copyLabel">Copy my vote</span><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+  <div class="q"><h3>5 · Max all-in <small>flight included</small></h3><div class="seg" id="v5"></div></div>
+  <button class="copy" type="button" id="sendBtn" style="margin-top:26px;width:100%;background:var(--ink);color:#fff"><span id="sendLabel">Send my vote</span><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+  <p class="small" id="sendNote" role="status" style="margin-top:10px"></p>
+ </div>
+ <div class="dark sec" id="results">
+  <div class="wrap">
+   <h2 style="font-size:38px;line-height:1.02"><span style="color:#8f8888">What the group</span><br>is thinking</h2>
+   <p class="lede" id="resSub"><span>Loading votes…</span></p>
+   <div id="resBody"></div>
   </div>
  </div>
 </section>
@@ -349,24 +351,59 @@ function drawCalc(){
 drawCalc();
 
 /* vote */
-const V = {q1:null,q2:null,q3:null,q4:[]};
-const O = {q1:['Memorial Day','Juneteenth','Open weekend'],q2:['Budget','Mid'],q3:['Hotel rooms','Suite + rooms'],q4:['Dayclub','Nightclub','Steak dinner','Sphere show','Aces game','Topgolf','Exotic cars','Absinthe']};
+const VOTE_URL = 'https://script.google.com/macros/s/AKfycby3d78ofUseZ9H9cV49SgNp49aQiHJ7ZUYTgv7sk53kIk6sbVMIYopBklTIS-PC8zqNUA/exec';
+const O = {dates:['Memorial Day','Juneteenth','Open weekend'],tier:['Budget','Mid'],lodging:['Hotel rooms','Suite + rooms'],must:['Dayclub','Nightclub','Steak dinner','Sphere show','Aces game','Topgolf','Exotic cars','Absinthe'],budget:['Under $1,000','$1,000–1,300','$1,300–1,600','$1,600+']};
+const V = {dates:[],tier:'',lodging:'',must:[],budget:''};
 let store; try { store = window.localStorage; } catch(e) {}
-try { Object.assign(V, JSON.parse(store?.getItem('vegas27-vote')||'{}')); } catch(e) {}
+try { const saved = JSON.parse(store?.getItem('vegas27-ballot')||'{}'); for (const k in V) if (k in saved) V[k] = saved[k]; } catch(e) {}
+let voter = '';
+try { voter = store?.getItem('vegas27-voter') || ''; } catch(e) {}
+if (!voter) { voter = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)); try { store?.setItem('vegas27-voter', voter); } catch(e) {} }
+const flip = (arr, x, max) => arr.includes(x) ? arr.filter(y=>y!==x) : (arr.length < max ? [...arr, x] : arr);
 function drawVote(){
- ['q1','q2','q3'].forEach((k,n)=>toggles($('v'+(n+1)), O[k], i=>V[k]===O[k][i], i=>{V[k]=O[k][i];drawVote();}));
- toggles($('v4'), O.q4, i=>V.q4.includes(O.q4[i]), i=>{const m=O.q4[i];V.q4=V.q4.includes(m)?V.q4.filter(x=>x!==m):V.q4.length<3?[...V.q4,m]:V.q4;drawVote();});
- V.name=$('vName').value; V.max=$('vMax').value;
- $('replyText').textContent = [`Vegas vote from ${V.name||'-'}`,`Weekend: ${V.q1||'-'}`,`Tier: ${V.q2||'-'}`,`Lodging: ${V.q3||'-'}`,`Must-dos: ${V.q4.join(', ')||'-'}`,`Max all-in: ${V.max||'-'}`].join('\n');
- $('copyLabel').textContent = 'Copy my vote';
- try { store?.setItem('vegas27-vote', JSON.stringify(V)); } catch(e) {}
+ toggles($('v1'), O.dates, i=>V.dates.includes(O.dates[i]), i=>{V.dates=flip(V.dates,O.dates[i],3);drawVote();});
+ toggles($('v2'), O.tier, i=>V.tier===O.tier[i], i=>{V.tier=O.tier[i];drawVote();});
+ toggles($('v3'), O.lodging, i=>V.lodging===O.lodging[i], i=>{V.lodging=O.lodging[i];drawVote();});
+ toggles($('v4'), O.must, i=>V.must.includes(O.must[i]), i=>{V.must=flip(V.must,O.must[i],3);drawVote();});
+ toggles($('v5'), O.budget, i=>V.budget===O.budget[i], i=>{V.budget=O.budget[i];drawVote();});
+ try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {}
 }
-$('vName').value = V.name||''; $('vMax').value = V.max||'';
-$('vName').addEventListener('input', drawVote); $('vMax').addEventListener('input', drawVote);
 drawVote();
-$('copyBtn').addEventListener('click', async () => {
- try { await navigator.clipboard.writeText($('replyText').textContent); $('copyLabel').textContent = 'Copied'; }
- catch(e) { $('copyLabel').textContent = 'Select the text above to copy'; }
+
+function drawResults(t){
+ const n = Number(t.voters)||0;
+ $('resSub').innerHTML = n ? `${n} ${n===1?'vote':'votes'} so far. <span>Bars show the share of voters who picked each option.</span>` : '<span>No votes yet. Be the first.</span>';
+ if (!n) { $('resBody').innerHTML = ''; return; }
+ const group = (title, key, sort) => {
+  let rows = O[key].map(o => [o, Number(t[key]?.[o])||0]);
+  if (sort) rows = rows.sort((a,b)=>b[1]-a[1]);
+  return `<div class="rg"><h3>${title}</h3>${rows.map(([o,c]) => `<div class="rl"><span>${o}</span><b>${c} of ${n}</b><div class="t"><i style="width:${Math.round(c/n*100)}%"></i></div></div>`).join('')}</div>`;
+ };
+ $('resBody').innerHTML = group('Weekends that work','dates') + group('Tier','tier') + group('Lodging','lodging') + group('Top must-dos','must',true) + group('Max all-in','budget');
+}
+async function loadResults(){
+ if (!VOTE_URL) { $('resSub').innerHTML = '<span>Group results go live once voting is connected.</span>'; return; }
+ try { const r = await fetch(VOTE_URL); drawResults(await r.json()); }
+ catch(e) { $('resSub').innerHTML = '<span>Couldn’t load votes right now. Try again in a minute.</span>'; }
+}
+loadResults();
+
+$('sendBtn').addEventListener('click', async () => {
+ if (!V.dates.length && !V.tier && !V.lodging && !V.must.length && !V.budget) { $('sendNote').textContent = 'Pick at least one answer first.'; return; }
+ if (!VOTE_URL) { $('sendNote').textContent = 'Voting isn’t connected yet.'; return; }
+ $('sendLabel').textContent = 'Sending…'; $('sendBtn').disabled = true;
+ try {
+  const r = await fetch(VOTE_URL, {method:'POST', body: JSON.stringify({voter, ...V})});
+  const t = await r.json();
+  if (!t.ok) throw new Error(t.error||'failed');
+  drawResults(t);
+  $('sendLabel').textContent = 'Vote saved · send again to update';
+  $('sendNote').textContent = 'Saved anonymously. Results are below.';
+ } catch(e) {
+  $('sendLabel').textContent = 'Send my vote';
+  $('sendNote').textContent = 'That didn’t go through. Check your signal and try again.';
+ }
+ $('sendBtn').disabled = false;
 });
 
 /* active tab */
