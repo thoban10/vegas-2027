@@ -84,6 +84,7 @@ button{font:inherit;cursor:pointer}
 /* hotels */
 .hotel{display:grid;gap:10px;margin-top:28px}
 .hotel .photo{height:220px}
+.hlink{display:inline-flex;align-items:center;gap:8px;justify-self:start;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-family:Oswald,sans-serif;text-transform:uppercase;font-weight:600;font-size:14px}.hlink:active{background:var(--ink);color:#fff}
 .hotel h3,.hotel .price{font-size:26px}.price small{font-size:14px;color:var(--mute);font-weight:500}
 .group{border:1px solid #3a3434;padding:18px;display:grid;gap:6px;margin-top:14px}
 .group h3{font-size:22px}
@@ -308,19 +309,20 @@ function toggles(el, opts, isOn, onPick){
 
 /* hotels */
 const hotels = {
- Budget: [['Rio',532,'Off-Strip, west of I-15 · cheapest by far · Uber to the Strip','rio','Rio tower lit up at night'],['Flamingo',785,'Center Strip · GO Pool Dayclub · walk everywhere','flamingo','Flamingo neon sign with palm trees'],['The LINQ',865,'Center Strip · High Roller · next to Flamingo','linq','The LINQ hotel tower']],
- Mid: [['MGM Grand',998,'South Strip · huge pool complex · Hakkasan nightclub','mgm-grand','MGM Grand lion entrance at night'],['Caesars Palace',1071,'Center Strip · OMNIA Dayclub and nightclub','caesars','Caesars Palace fountains'],['Park MGM',1081,'South Strip · smoke-free · Eataly','park-mgm','View over the Park MGM pool to the Strip'],['Circa',1319,'Downtown on Fremont · adults only · Stadium Swim','circa','Circa neon sign']]
+ Budget: [['Rio',532,'Off-Strip, west of I-15 · cheapest by far · Uber to the Strip','rio','Rio tower lit up at night','https://www.riolasvegas.com/'],['Flamingo',785,'Center Strip · GO Pool Dayclub · walk everywhere','flamingo','Flamingo neon sign with palm trees','https://www.caesars.com/flamingo-las-vegas'],['The LINQ',865,'Center Strip · High Roller · next to Flamingo','linq','The LINQ hotel tower','https://www.caesars.com/linq']],
+ Mid: [['MGM Grand',998,'South Strip · huge pool complex · Hakkasan nightclub','mgm-grand','MGM Grand lion entrance at night','https://www.mgmgrand.com/'],['Caesars Palace',1071,'Center Strip · OMNIA Dayclub and nightclub','caesars','Caesars Palace fountains','https://www.caesars.com/caesars-palace'],['Park MGM',1081,'South Strip · smoke-free · Eataly','park-mgm','View over the Park MGM pool to the Strip','https://www.parkmgm.com/'],['Circa',1319,'Downtown on Fremont · adults only · Stadium Swim','circa','Circa neon sign','https://www.circalasvegas.com/']]
 };
 const tierNames = ['Budget','Mid'];
 const pp = q => Math.round(q*3/11);
 let stayTier = 0;
 function drawStay(){
  toggles($('tierSeg'), ['Under $250 pp','$250+ pp'], i=>i===stayTier, i=>{stayTier=i;drawStay();});
- $('hotelList').innerHTML = hotels[tierNames[stayTier]].map(([n,q,why,img,alt]) => `
+ $('hotelList').innerHTML = hotels[tierNames[stayTier]].map(([n,q,why,img,alt,url]) => `
   <article class="hotel">
    <div class="photo"><img src="img/${img}.jpg" alt="${alt}" loading="lazy"></div>
    <div class="row"><h3>${n}</h3><span class="osw price">${fmt(pp(q))}<small> /person</small></span></div>
    <div class="meta">${why}<br>Quote: <b>${fmt(q)}</b> a room for 3 nights</div>
+   <a class="hlink" href="${url}" target="_blank" rel="noopener">${n} website<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
   </article>`).join('');
 }
 drawStay();
