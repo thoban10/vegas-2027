@@ -200,7 +200,7 @@ footer{padding:28px 0 36px}
   <div style="margin-top:24px">
    <div class="group"><div class="row"><h3>Suite + room</h3><h3 class="price">$243–300</h3></div><p>Elara 2-bedroom next to Planet Hollywood, plus one PH room. Legal, center Strip, living room and kitchen.</p></div>
    <div class="group"><div class="row"><h3>Cosmo terrace suite</h3><h3 class="price">$640</h3></div><p>Wraparound terrace over the Strip to hang out in, plus 2 rooms to sleep in. The splurge.</p></div>
-   <div class="group warn"><div class="row"><h3>Pool house</h3><span class="osw price">Probably not legal</span></div><p>Clark County caps licensed rentals at 10 guests and bans parties. Airbnb screens groups like ours.</p></div>
+   <div class="group"><div class="row"><h3>Henderson Airbnb / villa</h3><span class="osw price" style="font-size:16px;color:var(--red-lt)">Not quoted yet</span></div><p>A house with a pool in Henderson, about 20–30 minutes from the Strip. Henderson allows registered short-term rentals, unlike Vegas and Clark County (capped at 10 guests). Look for 5+ bedrooms, a listing that allows 11 guests, and a City of Henderson registration. Expect quiet hours and a no-parties rule. Add about $60–100 each for Ubers.</p></div>
   </div>
  </div>
 </section>
@@ -248,7 +248,7 @@ footer{padding:28px 0 36px}
    <p class="small" id="vSugOut" style="margin-top:6px"></p>
   </div>
   <div class="q"><h3>2 · Tier</h3><div class="seg" id="v2"></div></div>
-  <div class="q"><h3>3 · Lodging</h3><div class="seg" id="v3"></div></div>
+  <div class="q"><h3>3 · Lodging <small>pick all</small></h3><div class="seg" id="v3"></div></div>
   <div class="q"><h3>4 · Must-dos <small>up to 3</small></h3><div class="chips" id="v4"></div></div>
   <div class="q"><h3>5 · Max all-in <small>flight included</small></h3><div class="seg" id="v5"></div></div>
   <button class="copy" type="button" id="sendBtn" style="margin-top:26px;width:100%;background:var(--ink);color:#fff"><span id="sendLabel">Send my vote</span><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
@@ -359,8 +359,8 @@ drawCalc();
 
 /* vote */
 const VOTE_URL = 'https://script.google.com/macros/s/AKfycby3d78ofUseZ9H9cV49SgNp49aQiHJ7ZUYTgv7sk53kIk6sbVMIYopBklTIS-PC8zqNUA/exec';
-const O = {dates:['Memorial Day','Juneteenth','Open weekend'],tier:['Budget','Mid'],lodging:['Hotel rooms','Suite + rooms'],must:['Dayclub','Nightclub','Steak dinner','Sphere show','Aces game','Topgolf','Exotic cars','Absinthe'],budget:['Under $1,000','$1,000–1,300','$1,300–1,600','$1,600+']};
-const V = {dates:[],tier:'',lodging:'',must:[],budget:'',suggest:''};
+const O = {dates:['Memorial Day','Juneteenth','Open weekend'],tier:['Budget','Mid'],lodging:['Hotel rooms','Suite + rooms','Henderson Airbnb/villa'],must:['Dayclub','Nightclub','Steak dinner','Sphere show','Aces game','Topgolf','Exotic cars','Absinthe'],budget:['Under $1,000','$1,000–1,300','$1,300–1,600','$1,600+']};
+const V = {dates:[],tier:'',lodging:[],must:[],budget:'',suggest:''};
 let store; try { store = window.localStorage; } catch(e) {}
 try { const saved = JSON.parse(store?.getItem('vegas27-ballot')||'{}'); for (const k in V) if (k in saved) V[k] = saved[k]; } catch(e) {}
 let voter = '';
@@ -380,13 +380,14 @@ function drawSug(){
 }
 $('vSug').addEventListener('change', () => { const d = $('vSug').value; V.suggest = okDate(d) ? d : ''; if (d && !V.suggest) $('vSugOut').textContent = 'Pick a date between May and September 2027.'; else drawSug(); try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {} });
 $('vSugClear').addEventListener('click', () => { V.suggest = ''; drawSug(); try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {} });
+if (!Array.isArray(V.lodging)) V.lodging = V.lodging ? [V.lodging] : [];
 if (!okDate(V.suggest)) V.suggest = '';
 drawSug();
 const flip = (arr, x, max) => arr.includes(x) ? arr.filter(y=>y!==x) : (arr.length < max ? [...arr, x] : arr);
 function drawVote(){
  toggles($('v1'), O.dates, i=>V.dates.includes(O.dates[i]), i=>{V.dates=flip(V.dates,O.dates[i],3);drawVote();});
  toggles($('v2'), O.tier, i=>V.tier===O.tier[i], i=>{V.tier=O.tier[i];drawVote();});
- toggles($('v3'), O.lodging, i=>V.lodging===O.lodging[i], i=>{V.lodging=O.lodging[i];drawVote();});
+ toggles($('v3'), O.lodging, i=>V.lodging.includes(O.lodging[i]), i=>{V.lodging=flip(V.lodging,O.lodging[i],3);drawVote();});
  toggles($('v4'), O.must, i=>V.must.includes(O.must[i]), i=>{V.must=flip(V.must,O.must[i],3);drawVote();});
  toggles($('v5'), O.budget, i=>V.budget===O.budget[i], i=>{V.budget=O.budget[i];drawVote();});
  try { store?.setItem('vegas27-ballot', JSON.stringify(V)); } catch(e) {}
@@ -414,7 +415,7 @@ async function loadResults(){
 loadResults();
 
 $('sendBtn').addEventListener('click', async () => {
- if (!V.dates.length && !V.tier && !V.lodging && !V.must.length && !V.budget && !V.suggest) { $('sendNote').textContent = 'Pick at least one answer first.'; return; }
+ if (!V.dates.length && !V.tier && !V.lodging.length && !V.must.length && !V.budget && !V.suggest) { $('sendNote').textContent = 'Pick at least one answer first.'; return; }
  if (!VOTE_URL) { $('sendNote').textContent = 'Voting isn’t connected yet.'; return; }
  $('sendLabel').textContent = 'Sending…'; $('sendBtn').disabled = true;
  try {
